@@ -1,0 +1,437 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net — deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isBootstrappedAdminEmail() {
+      return isVerifiedUser() && request.auth.token.email == 'amruthsu725@gmail.com';
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'amruthsu725@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidAdminRole(data) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && data.uid is string && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120))
+        && data.role in ['super_admin', 'admin']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'role', 'createdAt', 'updatedAt'])
+        && data.uid is string && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.displayName is string && data.displayName.size() <= 120
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && data.role == 'user'
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBuilding(data) {
+      return data.keys().hasAll(['id', 'name', 'code', 'published', 'floors', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'code', 'description', 'campusArea', 'lat', 'lng', 'published', 'isBuiltIn', 'floors', 'updatedBy', 'createdAt', 'updatedAt'])
+        && data.id is string && isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 160
+        && data.code is string && data.code.size() >= 1 && data.code.size() <= 24
+        && (!('description' in data) || (data.description is string && data.description.size() <= 600))
+        && (!('campusArea' in data) || (data.campusArea is string && data.campusArea.size() <= 120))
+        && (!('lat' in data) || data.lat is number)
+        && (!('lng' in data) || data.lng is number)
+        && data.published is bool
+        && (!('isBuiltIn' in data) || data.isBuiltIn is bool)
+        && data.floors is list && data.floors.size() >= 1 && data.floors.size() <= 25
+        && data.floors[0] is map
+        && (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNavNode(data) {
+      return data.keys().hasAll(['id', 'buildingId', 'floor', 'name', 'type', 'x', 'y', 'isLocation', 'accessible', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'buildingId', 'floor', 'name', 'shortLabel', 'type', 'x', 'y', 'isLocation', 'accessible', 'description', 'department', 'capacity', 'rect', 'updatedAt'])
+        && data.id is string && isValidId(data.id)
+        && data.buildingId is string && isValidId(data.buildingId)
+        && data.floor is number && data.floor >= -5 && data.floor <= 50
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 140
+        && (!('shortLabel' in data) || (data.shortLabel is string && data.shortLabel.size() <= 40))
+        && data.type in ['classroom', 'lab', 'library', 'staff', 'auditorium', 'washroom', 'office', 'stair', 'elevator', 'ramp', 'exit', 'entrance', 'corridor', 'refuge']
+        && data.x is number && data.x >= 0 && data.x <= 1200
+        && data.y is number && data.y >= 0 && data.y <= 900
+        && data.isLocation is bool
+        && data.accessible is bool
+        && (!('description' in data) || (data.description is string && data.description.size() <= 400))
+        && (!('department' in data) || (data.department is string && data.department.size() <= 120))
+        && (!('capacity' in data) || data.capacity is number)
+        && (!('rect' in data) || data.rect is map)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNavEdge(data) {
+      return data.keys().hasAll(['id', 'buildingId', 'from', 'to', 'distance', 'type', 'label', 'accessible', 'blockable', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'buildingId', 'from', 'to', 'distance', 'type', 'label', 'accessible', 'blockable', 'isBlocked', 'updatedAt'])
+        && data.id is string && isValidId(data.id)
+        && data.buildingId is string && isValidId(data.buildingId)
+        && data.from is string && data.from.size() >= 1 && data.from.size() <= 128
+        && data.to is string && data.to.size() >= 1 && data.to.size() <= 128
+        && data.distance is number && data.distance > 0 && data.distance <= 5000
+        && data.type in ['corridor', 'stair', 'elevator', 'ramp', 'door', 'exit_link']
+        && data.label is string && data.label.size() <= 160
+        && data.accessible is bool
+        && (!('isBlocked' in data) || data.isBlocked is bool)
+        && data.blockable is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFacility(data) {
+      return data.keys().hasAll(['id', 'buildingId', 'floorId', 'facilityType', 'name', 'x', 'y', 'photoUrls', 'photoApprovalStatus', 'isAccessible', 'accessibilityVerified', 'status', 'availabilityStatus', 'submittedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'buildingId', 'floorId', 'facilityType', 'name', 'x', 'y', 'description', 'photoUrls', 'photoApprovalStatus', 'isAccessible', 'accessibilityVerified', 'status', 'availabilityStatus', 'linkedNodeId', 'reviewerNote', 'submittedBy', 'submittedByName', 'createdAt', 'updatedAt'])
+        && data.id is string && isValidId(data.id)
+        && data.buildingId is string && isValidId(data.buildingId)
+        && data.floorId is number && data.floorId >= -5 && data.floorId <= 50
+        && data.facilityType in ['stair', 'ramp', 'elevator', 'exit', 'restroom', 'corridor']
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.x is number && data.x >= 0 && data.x <= 1200
+        && data.y is number && data.y >= 0 && data.y <= 900
+        && (!('description' in data) || (data.description is string && data.description.size() <= 600))
+        && data.photoUrls is list && data.photoUrls.size() <= 5
+        && (data.photoUrls.size() == 0 || data.photoUrls[0] is string)
+        && data.photoApprovalStatus in ['none', 'pending', 'approved', 'rejected']
+        && data.isAccessible is bool
+        && data.accessibilityVerified is bool
+        && data.status in ['pending', 'approved', 'rejected']
+        && data.availabilityStatus in ['available', 'blocked', 'unavailable']
+        && (!('linkedNodeId' in data) || (data.linkedNodeId is string && data.linkedNodeId.size() <= 128))
+        && (!('reviewerNote' in data) || (data.reviewerNote is string && data.reviewerNote.size() <= 400))
+        && data.submittedBy is string && data.submittedBy.size() >= 1 && data.submittedBy.size() <= 128
+        && (!('submittedByName' in data) || (data.submittedByName is string && data.submittedByName.size() <= 120))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFacilityAudit(data) {
+      return data.keys().hasAll(['id', 'facilityId', 'buildingId', 'action', 'actorUid', 'details', 'createdAt'])
+        && data.keys().hasOnly(['id', 'facilityId', 'buildingId', 'action', 'actorUid', 'actorName', 'details', 'createdAt'])
+        && data.id is string && isValidId(data.id)
+        && data.facilityId is string && data.facilityId.size() >= 1 && data.facilityId.size() <= 128
+        && data.buildingId is string && isValidId(data.buildingId)
+        && data.action in ['submitted', 'updated', 'withdrawn', 'approved', 'rejected', 'edited', 'accessibility_updated', 'photo_approved', 'photo_rejected']
+        && data.actorUid is string && data.actorUid == request.auth.uid && data.actorUid.size() <= 128
+        && (!('actorName' in data) || (data.actorName is string && data.actorName.size() <= 120))
+        && data.details is string && data.details.size() <= 400
+        && data.createdAt is timestamp;
+    }
+
+    function isValidEmergencyState(data) {
+      return data.keys().hasAll(['buildingId', 'emergencyMode', 'policy', 'blockedEdgeIds', 'unavailableExitIds', 'hazardNodeIds', 'blockedFacilityIds', 'updatedAt'])
+        && data.keys().hasOnly(['buildingId', 'emergencyMode', 'policy', 'activeIncidentId', 'blockedEdgeIds', 'unavailableExitIds', 'hazardNodeIds', 'blockedFacilityIds', 'updatedBy', 'updatedAt'])
+        && data.buildingId is string && isValidId(data.buildingId)
+        && data.emergencyMode is bool
+        && data.policy in ['immediate_block', 'require_approval']
+        && (!('activeIncidentId' in data) || (data.activeIncidentId is string && data.activeIncidentId.size() <= 128))
+        && data.blockedEdgeIds is list && data.blockedEdgeIds.size() <= 100
+        && (data.blockedEdgeIds.size() == 0 || data.blockedEdgeIds[0] is string)
+        && data.unavailableExitIds is list && data.unavailableExitIds.size() <= 50
+        && (data.unavailableExitIds.size() == 0 || data.unavailableExitIds[0] is string)
+        && data.hazardNodeIds is list && data.hazardNodeIds.size() <= 100
+        && (data.hazardNodeIds.size() == 0 || data.hazardNodeIds[0] is string)
+        && data.blockedFacilityIds is list && data.blockedFacilityIds.size() <= 100
+        && (data.blockedFacilityIds.size() == 0 || data.blockedFacilityIds[0] is string)
+        && (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBlockageReport(data) {
+      return data.keys().hasAll(['id', 'buildingId', 'floorId', 'targetType', 'targetId', 'targetLabel', 'x', 'y', 'status', 'autoApplied', 'reportedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'buildingId', 'floorId', 'incidentId', 'targetType', 'targetId', 'targetLabel', 'x', 'y', 'description', 'photoUrl', 'status', 'autoApplied', 'resolutionNote', 'reportedBy', 'reportedByName', 'createdAt', 'updatedAt'])
+        && data.id is string && isValidId(data.id)
+        && data.buildingId is string && isValidId(data.buildingId)
+        && data.floorId is number && data.floorId >= -5 && data.floorId <= 50
+        && (!('incidentId' in data) || (data.incidentId is string && data.incidentId.size() <= 128))
+        && data.targetType in ['edge', 'node', 'facility', 'exit']
+        && data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128
+        && data.targetLabel is string && data.targetLabel.size() <= 160
+        && data.x is number && data.x >= 0 && data.x <= 1200
+        && data.y is number && data.y >= 0 && data.y <= 900
+        && (!('description' in data) || (data.description is string && data.description.size() <= 500))
+        && (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500))
+        && data.status in ['pending', 'confirmed', 'rejected', 'resolved']
+        && data.autoApplied is bool
+        && (!('resolutionNote' in data) || (data.resolutionNote is string && data.resolutionNote.size() <= 400))
+        && data.reportedBy is string && data.reportedBy.size() >= 1 && data.reportedBy.size() <= 128
+        && (!('reportedByName' in data) || (data.reportedByName is string && data.reportedByName.size() <= 120))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidIncidentHistory(data) {
+      return data.keys().hasAll(['id', 'buildingId', 'policy', 'startedAt', 'endedAt', 'reportCount', 'confirmedBlockageCount', 'summary', 'closedBy'])
+        && data.keys().hasOnly(['id', 'buildingId', 'policy', 'startedAt', 'endedAt', 'reportCount', 'confirmedBlockageCount', 'summary', 'closedBy'])
+        && data.id is string && isValidId(data.id)
+        && data.buildingId is string && isValidId(data.buildingId)
+        && data.policy in ['immediate_block', 'require_approval']
+        && data.startedAt is string && data.startedAt.size() <= 80
+        && data.endedAt is timestamp
+        && data.reportCount is number && data.reportCount >= 0
+        && data.confirmedBlockageCount is number && data.confirmedBlockageCount >= 0
+        && data.summary is string && data.summary.size() <= 600
+        && data.closedBy is string && data.closedBy.size() <= 128;
+    }
+
+    match /test/connection {
+      allow get: if isSignedIn();
+    }
+
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) && isValidAdminRole(incoming()) && (
+        (isBootstrappedAdminEmail() && uid == request.auth.uid && incoming().uid == request.auth.uid) ||
+        isAdmin()
+      ) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(uid) && isAdmin() && isValidAdminRole(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'role', 'updatedAt']);
+      allow delete: if isValidId(uid) && isAdmin() && uid != request.auth.uid;
+    }
+
+    match /users/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) && isVerifiedUser() && request.auth.uid == uid
+        && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().role == 'user'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(uid) && isVerifiedUser() && request.auth.uid == uid
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().role == existing().role
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt']);
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    match /buildings/{buildingId} {
+      allow get: if isValidId(buildingId) && (isAdmin() || (resource != null && existing().published == true));
+      allow list: if isAdmin() || resource.data.published == true;
+      allow create: if isValidId(buildingId) && isAdmin() && isValidBuilding(incoming())
+        && incoming().id == buildingId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(buildingId) && isAdmin() && isValidBuilding(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'code', 'description', 'campusArea', 'lat', 'lng', 'published', 'floors', 'updatedBy', 'updatedAt']);
+      allow delete: if isValidId(buildingId) && isAdmin();
+
+      match /nodes/{nodeId} {
+        allow get: if isValidId(buildingId) && isValidId(nodeId) && (
+          isAdmin() ||
+          get(/databases/$(database)/documents/buildings/$(buildingId)).data.published == true
+        );
+        allow list: if isAdmin() || get(/databases/$(database)/documents/buildings/$(buildingId)).data.published == true;
+        allow create: if isValidId(buildingId) && isValidId(nodeId) && isAdmin()
+          && exists(/databases/$(database)/documents/buildings/$(buildingId))
+          && isValidNavNode(incoming())
+          && incoming().id == nodeId
+          && incoming().buildingId == buildingId
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(buildingId) && isValidId(nodeId) && isAdmin()
+          && isValidNavNode(incoming())
+          && incoming().id == existing().id
+          && incoming().buildingId == existing().buildingId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['floor', 'name', 'shortLabel', 'type', 'x', 'y', 'isLocation', 'accessible', 'description', 'department', 'capacity', 'rect', 'updatedAt']);
+        allow delete: if isValidId(buildingId) && isValidId(nodeId) && isAdmin();
+      }
+
+      match /edges/{edgeId} {
+        allow get: if isValidId(buildingId) && isValidId(edgeId) && (
+          isAdmin() ||
+          get(/databases/$(database)/documents/buildings/$(buildingId)).data.published == true
+        );
+        allow list: if isAdmin() || get(/databases/$(database)/documents/buildings/$(buildingId)).data.published == true;
+        allow create: if isValidId(buildingId) && isValidId(edgeId) && isAdmin()
+          && exists(/databases/$(database)/documents/buildings/$(buildingId))
+          && isValidNavEdge(incoming())
+          && incoming().id == edgeId
+          && incoming().buildingId == buildingId
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(buildingId) && isValidId(edgeId) && isAdmin()
+          && isValidNavEdge(incoming())
+          && incoming().id == existing().id
+          && incoming().buildingId == existing().buildingId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['from', 'to', 'distance', 'type', 'label', 'accessible', 'blockable', 'isBlocked', 'updatedAt']);
+        allow delete: if isValidId(buildingId) && isValidId(edgeId) && isAdmin();
+      }
+    }
+
+    match /facilities/{facilityId} {
+      allow get: if isValidId(facilityId) && (
+        existing().status == 'approved' ||
+        (isSignedIn() && existing().submittedBy == request.auth.uid) ||
+        isAdmin()
+      );
+      allow list: if resource.data.status == 'approved' ||
+        (isSignedIn() && resource.data.submittedBy == request.auth.uid) ||
+        isAdmin();
+      allow create: if isValidId(facilityId) && isVerifiedUser() && isValidFacility(incoming())
+        && incoming().id == facilityId
+        && incoming().submittedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            incoming().status == 'pending'
+            && incoming().isAccessible == false
+            && incoming().accessibilityVerified == false
+            && incoming().availabilityStatus == 'available'
+            && (incoming().photoUrls.size() == 0 ? incoming().photoApprovalStatus == 'none' : incoming().photoApprovalStatus == 'pending')
+          )
+        );
+      allow update: if isValidId(facilityId) && isVerifiedUser() && isValidFacility(incoming())
+        && incoming().id == existing().id
+        && incoming().buildingId == existing().buildingId
+        && incoming().submittedBy == existing().submittedBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'floorId', 'facilityType', 'name', 'x', 'y', 'description',
+            'photoUrls', 'photoApprovalStatus', 'isAccessible', 'accessibilityVerified',
+            'status', 'availabilityStatus', 'linkedNodeId', 'reviewerNote', 'updatedAt'
+          ])) ||
+          (
+            existing().submittedBy == request.auth.uid
+            && existing().status == 'pending'
+            && incoming().status == 'pending'
+            && incoming().isAccessible == false
+            && incoming().accessibilityVerified == false
+            && (incoming().photoUrls.size() == 0 ? incoming().photoApprovalStatus == 'none' : incoming().photoApprovalStatus == 'pending')
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'floorId', 'facilityType', 'name', 'x', 'y', 'description',
+              'photoUrls', 'photoApprovalStatus', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(facilityId) && isVerifiedUser() && (
+        isAdmin() ||
+        (existing().submittedBy == request.auth.uid && existing().status == 'pending')
+      );
+    }
+
+    match /facilityAudit/{auditId} {
+      allow get: if isValidId(auditId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(auditId) && isVerifiedUser() && isValidFacilityAudit(incoming())
+        && incoming().id == auditId
+        && incoming().createdAt == request.time
+        && (
+          isAdmin() ||
+          incoming().action in ['submitted', 'updated', 'withdrawn']
+        );
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    match /emergencyState/{buildingId} {
+      allow get: if isValidId(buildingId);
+      allow list: if true;
+      allow create: if isValidId(buildingId) && isAdmin() && isValidEmergencyState(incoming())
+        && incoming().buildingId == buildingId
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(buildingId) && isAdmin() && isValidEmergencyState(incoming())
+        && incoming().buildingId == existing().buildingId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'emergencyMode', 'policy', 'activeIncidentId', 'blockedEdgeIds',
+          'unavailableExitIds', 'hazardNodeIds', 'blockedFacilityIds', 'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if isValidId(buildingId) && isAdmin();
+    }
+
+    match /blockageReports/{reportId} {
+      allow get: if isValidId(reportId) && (
+        isAdmin() ||
+        existing().status in ['confirmed', 'pending'] ||
+        (isSignedIn() && existing().reportedBy == request.auth.uid)
+      );
+      allow list: if isAdmin() ||
+        resource.data.status in ['confirmed', 'pending'] ||
+        (isSignedIn() && resource.data.reportedBy == request.auth.uid);
+      allow create: if isValidId(reportId) && isVerifiedUser() && isValidBlockageReport(incoming())
+        && incoming().id == reportId
+        && incoming().reportedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/emergencyState/$(incoming().buildingId))
+        && get(/databases/$(database)/documents/emergencyState/$(incoming().buildingId)).data.emergencyMode == true
+        && (
+          isAdmin() ||
+          (
+            incoming().status == 'pending'
+            && incoming().autoApplied == (get(/databases/$(database)/documents/emergencyState/$(incoming().buildingId)).data.policy == 'immediate_block')
+          )
+        );
+      allow update: if isValidId(reportId) && isAdmin() && isValidBlockageReport(incoming())
+        && incoming().id == existing().id
+        && incoming().buildingId == existing().buildingId
+        && incoming().reportedBy == existing().reportedBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'autoApplied', 'resolutionNote', 'updatedAt']);
+      allow delete: if isValidId(reportId) && isAdmin();
+    }
+
+    match /incidentHistory/{incidentId} {
+      allow get: if isValidId(incidentId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(incidentId) && isAdmin() && isValidIncidentHistory(incoming())
+        && incoming().id == incidentId
+        && incoming().endedAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+  }
+}

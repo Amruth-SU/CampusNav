@@ -1,0 +1,211 @@
+{
+  "entities": {
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Authorized campus administrator record granting RBAC permissions.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["super_admin", "admin"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role", "createdAt", "updatedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile isolating PII to owner or admin.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "role": { "type": "string", "enum": ["user"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "Building": {
+      "title": "Building",
+      "description": "Permanent campus building metadata and floors list (floor plan images referenced by URL).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "code": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "description": { "type": "string", "maxLength": 600 },
+        "campusArea": { "type": "string", "maxLength": 120 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "published": { "type": "boolean" },
+        "isBuiltIn": { "type": "boolean" },
+        "floors": { "type": "array", "description": "Bounded list of floor definitions (<= 25 floors)." },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "code", "published", "floors", "createdAt", "updatedAt"]
+    },
+    "NavNode": {
+      "title": "NavNode",
+      "description": "Permanent indoor navigation node (room, junction, stair, lift, ramp, exit, refuge).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "buildingId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "floor": { "type": "number" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "shortLabel": { "type": "string", "maxLength": 40 },
+        "type": { "type": "string", "enum": ["classroom", "lab", "library", "staff", "auditorium", "washroom", "office", "stair", "elevator", "ramp", "exit", "entrance", "corridor", "refuge"] },
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "isLocation": { "type": "boolean" },
+        "accessible": { "type": "boolean" },
+        "description": { "type": "string", "maxLength": 400 },
+        "department": { "type": "string", "maxLength": 120 },
+        "capacity": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "buildingId", "floor", "name", "type", "x", "y", "isLocation", "accessible", "updatedAt"]
+    },
+    "NavEdge": {
+      "title": "NavEdge",
+      "description": "Permanent connection/pathway between two navigation nodes.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "buildingId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "from": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "to": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "distance": { "type": "number" },
+        "type": { "type": "string", "enum": ["corridor", "stair", "elevator", "ramp", "door", "exit_link"] },
+        "label": { "type": "string", "maxLength": 160 },
+        "accessible": { "type": "boolean" },
+        "blockable": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "buildingId", "from", "to", "distance", "type", "label", "accessible", "blockable", "updatedAt"]
+    },
+    "Facility": {
+      "title": "Facility",
+      "description": "User-identified or admin-verified indoor facility marker with photos and accessibility verification.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "buildingId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "floorId": { "type": "number" },
+        "facilityType": { "type": "string", "enum": ["stair", "ramp", "elevator", "exit", "restroom", "corridor"] },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "description": { "type": "string", "maxLength": 600 },
+        "photoUrls": { "type": "array", "description": "Bounded list of <= 5 uploaded photo URLs." },
+        "photoApprovalStatus": { "type": "string", "enum": ["none", "pending", "approved", "rejected"] },
+        "isAccessible": { "type": "boolean" },
+        "accessibilityVerified": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "availabilityStatus": { "type": "string", "enum": ["available", "blocked", "unavailable"] },
+        "linkedNodeId": { "type": "string", "maxLength": 128 },
+        "reviewerNote": { "type": "string", "maxLength": 400 },
+        "submittedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "submittedByName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "buildingId", "floorId", "facilityType", "name", "x", "y", "photoUrls", "photoApprovalStatus", "isAccessible", "accessibilityVerified", "status", "availabilityStatus", "submittedBy", "createdAt", "updatedAt"]
+    },
+    "FacilityAuditLog": {
+      "title": "FacilityAuditLog",
+      "description": "Audit log of facility submissions, approvals, rejections, and edits.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "facilityId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "buildingId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "action": { "type": "string", "enum": ["submitted", "updated", "withdrawn", "approved", "rejected", "edited", "accessibility_updated", "photo_approved", "photo_rejected"] },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actorName": { "type": "string", "maxLength": 120 },
+        "details": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "facilityId", "buildingId", "action", "actorUid", "details", "createdAt"]
+    },
+    "EmergencyState": {
+      "title": "EmergencyState",
+      "description": "Temporary emergency mode and active blockage policy state separated from permanent layout.",
+      "type": "object",
+      "properties": {
+        "buildingId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "emergencyMode": { "type": "boolean" },
+        "policy": { "type": "string", "enum": ["immediate_block", "require_approval"] },
+        "activeIncidentId": { "type": "string", "maxLength": 128 },
+        "blockedEdgeIds": { "type": "array", "description": "Admin-confirmed temporarily blocked edge IDs (<= 100)." },
+        "unavailableExitIds": { "type": "array", "description": "Admin-confirmed unavailable exit IDs (<= 50)." },
+        "hazardNodeIds": { "type": "array", "description": "Admin-confirmed hazard node IDs (<= 100)." },
+        "blockedFacilityIds": { "type": "array", "description": "Admin-confirmed temporarily blocked facility IDs (<= 100)." },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["buildingId", "emergencyMode", "policy", "blockedEdgeIds", "unavailableExitIds", "hazardNodeIds", "blockedFacilityIds", "updatedAt"]
+    },
+    "BlockageReport": {
+      "title": "BlockageReport",
+      "description": "User-submitted temporary blockage report during active emergency mode.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "buildingId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "floorId": { "type": "number" },
+        "incidentId": { "type": "string", "maxLength": 128 },
+        "targetType": { "type": "string", "enum": ["edge", "node", "facility", "exit"] },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "targetLabel": { "type": "string", "maxLength": 160 },
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "description": { "type": "string", "maxLength": 500 },
+        "photoUrl": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["pending", "confirmed", "rejected", "resolved"] },
+        "autoApplied": { "type": "boolean" },
+        "resolutionNote": { "type": "string", "maxLength": 400 },
+        "reportedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "reportedByName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "buildingId", "floorId", "targetType", "targetId", "targetLabel", "x", "y", "status", "autoApplied", "reportedBy", "createdAt", "updatedAt"]
+    },
+    "IncidentHistory": {
+      "title": "IncidentHistory",
+      "description": "Archived emergency incident summary retained after emergency mode is deactivated.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "buildingId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "policy": { "type": "string", "enum": ["immediate_block", "require_approval"] },
+        "startedAt": { "type": "string", "format": "date-time" },
+        "endedAt": { "type": "string", "format": "date-time" },
+        "reportCount": { "type": "number" },
+        "confirmedBlockageCount": { "type": "number" },
+        "summary": { "type": "string", "maxLength": 600 },
+        "closedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id", "buildingId", "policy", "startedAt", "endedAt", "reportCount", "confirmedBlockageCount", "summary", "closedBy"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": { "schema": "AdminRole", "description": "Admin RBAC registry." },
+    "/users/{uid}": { "schema": "UserProfile", "description": "Private user profiles (PII isolated)." },
+    "/buildings/{buildingId}": { "schema": "Building", "description": "Permanent campus buildings and floor lists." },
+    "/buildings/{buildingId}/nodes/{nodeId}": { "schema": "NavNode", "description": "Permanent navigation nodes per building." },
+    "/buildings/{buildingId}/edges/{edgeId}": { "schema": "NavEdge", "description": "Permanent navigation edges/pathways per building." },
+    "/facilities/{facilityId}": { "schema": "Facility", "description": "User-submitted and admin-verified indoor facilities." },
+    "/facilityAudit/{auditId}": { "schema": "FacilityAuditLog", "description": "Audit trail of facility actions." },
+    "/emergencyState/{buildingId}": { "schema": "EmergencyState", "description": "Temporary emergency state separated from permanent building data." },
+    "/blockageReports/{reportId}": { "schema": "BlockageReport", "description": "User-submitted temporary blockage reports during emergencies." },
+    "/incidentHistory/{incidentId}": { "schema": "IncidentHistory", "description": "Archived emergency incident history." }
+  }
+}

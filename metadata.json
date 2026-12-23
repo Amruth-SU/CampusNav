@@ -1,0 +1,6 @@
+{
+  "name": "CampusNav — Smart Indoor Navigation & Evacuation Route Optimizer",
+  "description": "Mobile-first multi-floor indoor navigation, accessible Dijkstra routing, voice commands, floor plan editor, Google Maps outdoor-to-indoor arrival, and emergency evacuation optimizer.",
+  "requestFramePermissions": ["geolocation", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

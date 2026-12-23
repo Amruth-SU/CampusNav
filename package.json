@@ -1,0 +1,40 @@
+{
+  "name": "campusnav-indoor-navigation",
+  "private": true,
+  "version": "2.0.0",
+  "type": "module",
+  "scripts": {
+    "test": "node --import tsx --test src/utils/*.test.ts tests/*.test.mjs",
+    "dev": "node --import tsx server.ts",
+    "build": "node node_modules/vite/bin/vite.js build",
+    "start": "node --import tsx server.ts --production",
+    "lint": "node node_modules/typescript/bin/tsc --noEmit",
+    "preview": "node node_modules/vite/bin/vite.js preview --port=3000 --host=0.0.0.0"
+  },
+  "dependencies": {
+    "@firebase/eslint-plugin-security-rules": "^0.0.2",
+    "@tailwindcss/vite": "^4.1.0",
+    "@types/express": "^5.0.6",
+    "@types/multer": "^2.3.0",
+    "@vis.gl/react-google-maps": "^1.5.5",
+    "eslint": "^10.17.0",
+    "express": "^5.3.0",
+    "firebase": "^13.5.1",
+    "lucide-react": "^0.546.0",
+    "multer": "^2.5.0",
+    "react": "^19.0.1",
+    "react-dom": "^19.0.1",
+    "tailwindcss": "^4.1.0"
+  },
+  "devDependencies": {
+    "@types/google.maps": "^3.58.1",
+    "@types/node": "^22.14.0",
+    "@types/react": "^19.0.10",
+    "@types/react-dom": "^19.0.4",
+    "@vitejs/plugin-react": "^4.4.1",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5",
+    "vite-plugin-pwa": "^1.0.1"
+  }
+}
